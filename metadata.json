@@ -1,0 +1,6 @@
+{
+  "name": "Expense & Medicine Manager",
+  "description": "Manage personal expenses, income, medicine inventory, batches, purchases, sales, expiry alerts, and financial reports in English and Hindi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,483 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helper Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidNum(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isValidOptNum(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidDateStr(val) {
+      return val is string && val.size() <= 20 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptDateStr(data, field) {
+      return !(field in data) || (data[field] is string && (data[field].size() == 0 || (data[field].size() <= 20 && data[field].matches('^\\d{4}-\\d{2}-\\d{2}$'))));
+    }
+
+    function isValidAlertDays(arr) {
+      return arr is list && arr.size() <= 12 && (arr.size() == 0 || arr[0] is number);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidStr(data.displayName, 1, 120)
+        && isValidStr(data.email, 3, 200)
+        && isValidOptStr(data, 'photoURL', 600)
+        && isValidOptStr(data, 'phone', 32)
+        && isValidOptStr(data, 'businessName', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && (data.language == 'en' || data.language == 'hi')
+        && (data.currency == 'INR' || data.currency == 'USD' || data.currency == 'EUR' || data.currency == 'GBP')
+        && (data.dateFormat == 'DD/MM/YYYY' || data.dateFormat == 'MM/DD/YYYY' || data.dateFormat == 'YYYY-MM-DD')
+        && (data.theme == 'light' || data.theme == 'dark')
+        && isValidAlertDays(data.expiryAlertDays)
+        && isValidOptNum(data, 'customAlertDays', 0, 730)
+        && isValidNum(data.lowStockThreshold, 0, 100000)
+        && data.notificationsEnabled is bool
+        && (!('autoBackupEnabled' in data) || data.autoBackupEnabled is bool)
+        && isValidOptStr(data, 'lastBackupAt', 64)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidStr(data.title, 1, 160)
+        && isValidNum(data.amount, 0.01, 1000000000)
+        && isValidDateStr(data.date)
+        && isValidOptStr(data, 'time', 10)
+        && isValidStr(data.category, 1, 64)
+        && isValidStr(data.paymentMethod, 1, 64)
+        && isValidOptStr(data, 'notes', 1000)
+        && isValidOptStr(data, 'receiptUrl', 1000)
+        && isValidOptStr(data, 'receiptName', 200)
+        && isValidOptStr(data, 'uploadedAt', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncome(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidStr(data.title, 1, 160)
+        && isValidNum(data.amount, 0.01, 1000000000)
+        && isValidDateStr(data.date)
+        && isValidStr(data.category, 1, 64)
+        && isValidOptStr(data, 'notes', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicineCategory(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidStr(data.name, 1, 80)
+        && isValidOptStr(data, 'description', 300)
+        && data.isDefault is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicine(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidStr(data.name, 1, 160)
+        && isValidOptStr(data, 'brand', 120)
+        && isValidOptStr(data, 'genericName', 160)
+        && isValidStr(data.category, 1, 80)
+        && isValidOptStr(data, 'medicineType', 64)
+        && isValidStr(data.batchNumber, 1, 80)
+        && isValidNum(data.numItems, 0, 100000000)
+        && isValidNum(data.quantity, 0, 100000000)
+        && isValidStr(data.unit, 1, 40)
+        && isValidOptStr(data, 'size', 60)
+        && isValidOptStr(data, 'weight', 60)
+        && isValidOptDateStr(data, 'purchaseDate')
+        && isValidOptDateStr(data, 'mfgDate')
+        && isValidDateStr(data.expiryDate)
+        && isValidNum(data.costPrice, 0, 100000000)
+        && isValidNum(data.sellingPrice, 0, 100000000)
+        && isValidNum(data.totalPurchaseValue, 0, 1000000000)
+        && isValidNum(data.totalSellingValue, 0, 1000000000)
+        && isValidOptStr(data, 'supplierName', 120)
+        && isValidOptStr(data, 'rackLocation', 80)
+        && isValidOptStr(data, 'imageUrl', 1000)
+        && isValidOptStr(data, 'documentUrl', 1000)
+        && isValidOptStr(data, 'documentName', 200)
+        && isValidOptStr(data, 'description', 1000)
+        && isValidOptNum(data, 'lowStockThreshold', 0, 100000)
+        && isValidOptStr(data, 'uploadedAt', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicineBatch(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidId(data.medicineId)
+        && isValidStr(data.medicineName, 1, 160)
+        && isValidStr(data.batchNumber, 1, 80)
+        && isValidNum(data.quantity, 0, 100000000)
+        && isValidNum(data.initialQuantity, 0, 100000000)
+        && isValidNum(data.costPrice, 0, 100000000)
+        && isValidNum(data.sellingPrice, 0, 100000000)
+        && isValidOptDateStr(data, 'purchaseDate')
+        && isValidOptDateStr(data, 'mfgDate')
+        && isValidDateStr(data.expiryDate)
+        && isValidOptStr(data, 'supplierName', 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchase(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidId(data.medicineId)
+        && isValidStr(data.medicineName, 1, 160)
+        && isValidOptStr(data, 'supplierName', 120)
+        && isValidStr(data.batchNumber, 1, 80)
+        && isValidNum(data.quantity, 0.01, 100000000)
+        && isValidNum(data.costPrice, 0, 100000000)
+        && isValidOptNum(data, 'sellingPrice', 0, 100000000)
+        && isValidDateStr(data.purchaseDate)
+        && isValidOptDateStr(data, 'mfgDate')
+        && isValidDateStr(data.expiryDate)
+        && isValidNum(data.totalAmount, 0, 1000000000)
+        && isValidOptStr(data, 'notes', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSale(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidId(data.medicineId)
+        && isValidOptStr(data, 'batchId', 128)
+        && isValidStr(data.medicineName, 1, 160)
+        && isValidOptStr(data, 'batchNumber', 80)
+        && isValidNum(data.quantitySold, 0.01, 100000000)
+        && isValidNum(data.sellingPrice, 0, 100000000)
+        && isValidNum(data.costPrice, 0, 100000000)
+        && isValidOptStr(data, 'customerName', 120)
+        && isValidDateStr(data.salesDate)
+        && isValidNum(data.totalAmount, 0, 1000000000)
+        && isValidNum(data.profit, -1000000000, 1000000000)
+        && isValidOptStr(data, 'notes', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && isValidStr(data.name, 1, 120)
+        && isValidOptStr(data, 'phone', 32)
+        && isValidOptStr(data, 'email', 200)
+        && isValidOptStr(data, 'address', 300)
+        && isValidOptStr(data, 'notes', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && (data.type == 'upcoming_expiry' || data.type == 'expired' || data.type == 'low_stock' || data.type == 'out_of_stock' || data.type == 'batch_alert')
+        && (data.severity == 'info' || data.severity == 'warning' || data.severity == 'critical')
+        && isValidStr(data.title, 1, 160)
+        && isValidStr(data.message, 1, 500)
+        && isValidOptStr(data, 'medicineId', 128)
+        && isValidOptStr(data, 'medicineName', 160)
+        && isValidOptStr(data, 'batchNumber', 80)
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // User Profile (PII Isolated per UID)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoURL', 'phone', 'businessName', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'phone', 'businessName', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // -----------------------------------------------------------------------
+      // User Settings
+      // -----------------------------------------------------------------------
+      match /settings/{settingsId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(settingsId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(settingsId)
+          && isValidUserSettings(incoming())
+          && incoming().keys().hasAll(['userId', 'language', 'currency', 'dateFormat', 'theme', 'expiryAlertDays', 'lowStockThreshold', 'notificationsEnabled', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'language', 'currency', 'dateFormat', 'theme', 'expiryAlertDays', 'customAlertDays', 'lowStockThreshold', 'notificationsEnabled', 'autoBackupEnabled', 'lastBackupAt', 'updatedAt'])
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(settingsId)
+          && isValidUserSettings(incoming())
+          && incoming().userId == existing().userId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['language', 'currency', 'dateFormat', 'theme', 'expiryAlertDays', 'customAlertDays', 'lowStockThreshold', 'notificationsEnabled', 'autoBackupEnabled', 'lastBackupAt', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(settingsId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Expenses
+      // -----------------------------------------------------------------------
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(expenseId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(expenseId)
+          && isValidExpense(incoming())
+          && incoming().keys().hasAll(['userId', 'title', 'amount', 'date', 'category', 'paymentMethod', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'amount', 'date', 'time', 'category', 'paymentMethod', 'notes', 'receiptUrl', 'receiptName', 'uploadedAt', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(expenseId)
+          && isValidExpense(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amount', 'date', 'time', 'category', 'paymentMethod', 'notes', 'receiptUrl', 'receiptName', 'uploadedAt', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(expenseId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Income
+      // -----------------------------------------------------------------------
+      match /income/{incomeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(incomeId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(incomeId)
+          && isValidIncome(incoming())
+          && incoming().keys().hasAll(['userId', 'title', 'amount', 'date', 'category', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'amount', 'date', 'category', 'notes', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(incomeId)
+          && isValidIncome(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amount', 'date', 'category', 'notes', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(incomeId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Medicine Categories
+      // -----------------------------------------------------------------------
+      match /medicineCategories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(categoryId)
+          && isValidMedicineCategory(incoming())
+          && incoming().keys().hasAll(['userId', 'name', 'isDefault', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'name', 'description', 'isDefault', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(categoryId)
+          && isValidMedicineCategory(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(categoryId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Medicines
+      // -----------------------------------------------------------------------
+      match /medicines/{medicineId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(medicineId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(medicineId)
+          && isValidMedicine(incoming())
+          && incoming().keys().hasAll(['userId', 'name', 'category', 'batchNumber', 'numItems', 'quantity', 'unit', 'expiryDate', 'costPrice', 'sellingPrice', 'totalPurchaseValue', 'totalSellingValue', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'name', 'brand', 'genericName', 'category', 'medicineType', 'batchNumber', 'numItems', 'quantity', 'unit', 'size', 'weight', 'purchaseDate', 'mfgDate', 'expiryDate', 'costPrice', 'sellingPrice', 'totalPurchaseValue', 'totalSellingValue', 'supplierName', 'rackLocation', 'imageUrl', 'documentUrl', 'documentName', 'description', 'lowStockThreshold', 'uploadedAt', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(medicineId)
+          && isValidMedicine(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'brand', 'genericName', 'category', 'medicineType', 'batchNumber', 'numItems', 'quantity', 'unit', 'size', 'weight', 'purchaseDate', 'mfgDate', 'expiryDate', 'costPrice', 'sellingPrice', 'totalPurchaseValue', 'totalSellingValue', 'supplierName', 'rackLocation', 'imageUrl', 'documentUrl', 'documentName', 'description', 'lowStockThreshold', 'uploadedAt', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'numItems', 'totalPurchaseValue', 'totalSellingValue', 'batchNumber', 'expiryDate', 'costPrice', 'sellingPrice', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(medicineId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Medicine Batches
+      // -----------------------------------------------------------------------
+      match /medicineBatches/{batchId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(batchId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(batchId)
+          && isValidMedicineBatch(incoming())
+          && incoming().keys().hasAll(['userId', 'medicineId', 'medicineName', 'batchNumber', 'quantity', 'initialQuantity', 'costPrice', 'sellingPrice', 'expiryDate', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'medicineId', 'medicineName', 'batchNumber', 'quantity', 'initialQuantity', 'costPrice', 'sellingPrice', 'purchaseDate', 'mfgDate', 'expiryDate', 'supplierName', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/medicines/$(incoming().medicineId));
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(batchId)
+          && isValidMedicineBatch(incoming())
+          && incoming().userId == existing().userId
+          && incoming().medicineId == existing().medicineId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['medicineName', 'batchNumber', 'quantity', 'initialQuantity', 'costPrice', 'sellingPrice', 'purchaseDate', 'mfgDate', 'expiryDate', 'supplierName', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(batchId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Purchases
+      // -----------------------------------------------------------------------
+      match /purchases/{purchaseId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(purchaseId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(purchaseId)
+          && isValidPurchase(incoming())
+          && incoming().keys().hasAll(['userId', 'medicineId', 'medicineName', 'batchNumber', 'quantity', 'costPrice', 'purchaseDate', 'expiryDate', 'totalAmount', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'medicineId', 'medicineName', 'supplierName', 'batchNumber', 'quantity', 'costPrice', 'sellingPrice', 'purchaseDate', 'mfgDate', 'expiryDate', 'totalAmount', 'notes', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/medicines/$(incoming().medicineId));
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(purchaseId)
+          && isValidPurchase(incoming())
+          && incoming().userId == existing().userId
+          && incoming().medicineId == existing().medicineId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['supplierName', 'notes', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(purchaseId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Sales
+      // -----------------------------------------------------------------------
+      match /sales/{saleId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(saleId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(saleId)
+          && isValidSale(incoming())
+          && incoming().keys().hasAll(['userId', 'medicineId', 'medicineName', 'quantitySold', 'sellingPrice', 'costPrice', 'salesDate', 'totalAmount', 'profit', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'medicineId', 'batchId', 'medicineName', 'batchNumber', 'quantitySold', 'sellingPrice', 'costPrice', 'customerName', 'salesDate', 'totalAmount', 'profit', 'notes', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/medicines/$(incoming().medicineId));
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(saleId)
+          && isValidSale(incoming())
+          && incoming().userId == existing().userId
+          && incoming().medicineId == existing().medicineId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'notes', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(saleId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Suppliers
+      // -----------------------------------------------------------------------
+      match /suppliers/{supplierId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(supplierId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(supplierId)
+          && isValidSupplier(incoming())
+          && incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'name', 'phone', 'email', 'address', 'notes', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(supplierId)
+          && isValidSupplier(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'address', 'notes', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(supplierId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Notifications
+      // -----------------------------------------------------------------------
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(notificationId)
+          && isValidNotification(incoming())
+          && incoming().keys().hasAll(['userId', 'type', 'severity', 'title', 'message', 'read', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'type', 'severity', 'title', 'message', 'medicineId', 'medicineName', 'batchNumber', 'read', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(notificationId)
+          && isValidNotification(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'severity', 'title', 'message', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(notificationId);
+      }
+    }
+  }
+}

@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 600 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user localization, theme, currency, and alert preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "currency": { "type": "string", "enum": ["INR", "USD", "EUR", "GBP"] },
+        "dateFormat": { "type": "string", "enum": ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"] },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "expiryAlertDays": { "type": "array", "description": "Up to 12 selected reminder day thresholds." },
+        "customAlertDays": { "type": "number" },
+        "lowStockThreshold": { "type": "number" },
+        "notificationsEnabled": { "type": "boolean" },
+        "autoBackupEnabled": { "type": "boolean" },
+        "lastBackupAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "language", "currency", "dateFormat", "theme", "expiryAlertDays", "lowStockThreshold", "notificationsEnabled", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Personal or business expense record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "maxLength": 20, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "time": { "type": "string", "maxLength": 10 },
+        "category": { "type": "string", "maxLength": 64 },
+        "paymentMethod": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "receiptUrl": { "type": "string", "maxLength": 1000 },
+        "receiptName": { "type": "string", "maxLength": 200 },
+        "uploadedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "amount", "date", "category", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "Income": {
+      "title": "Income",
+      "description": "User income record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "maxLength": 20, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "amount", "date", "category", "createdAt", "updatedAt"]
+    },
+    "MedicineCategory": {
+      "title": "MedicineCategory",
+      "description": "Category for organizing medicines.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "isDefault", "createdAt", "updatedAt"]
+    },
+    "Medicine": {
+      "title": "Medicine",
+      "description": "Medicine master inventory item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "brand": { "type": "string", "maxLength": 120 },
+        "genericName": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "medicineType": { "type": "string", "maxLength": 64 },
+        "batchNumber": { "type": "string", "maxLength": 80 },
+        "numItems": { "type": "number" },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 60 },
+        "weight": { "type": "string", "maxLength": 60 },
+        "purchaseDate": { "type": "string", "maxLength": 20 },
+        "mfgDate": { "type": "string", "maxLength": 20 },
+        "expiryDate": { "type": "string", "maxLength": 20 },
+        "costPrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "totalPurchaseValue": { "type": "number" },
+        "totalSellingValue": { "type": "number" },
+        "supplierName": { "type": "string", "maxLength": 120 },
+        "rackLocation": { "type": "string", "maxLength": 80 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "documentUrl": { "type": "string", "maxLength": 1000 },
+        "documentName": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "lowStockThreshold": { "type": "number" },
+        "uploadedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "batchNumber", "numItems", "quantity", "unit", "expiryDate", "costPrice", "sellingPrice", "totalPurchaseValue", "totalSellingValue", "createdAt", "updatedAt"]
+    },
+    "MedicineBatch": {
+      "title": "MedicineBatch",
+      "description": "Batch-wise stock and expiry record linked to a medicine.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineName": { "type": "string", "maxLength": 160 },
+        "batchNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "quantity": { "type": "number" },
+        "initialQuantity": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "purchaseDate": { "type": "string", "maxLength": 20 },
+        "mfgDate": { "type": "string", "maxLength": 20 },
+        "expiryDate": { "type": "string", "maxLength": 20 },
+        "supplierName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "medicineId", "medicineName", "batchNumber", "quantity", "initialQuantity", "costPrice", "sellingPrice", "expiryDate", "createdAt", "updatedAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Medicine stock purchase transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineName": { "type": "string", "maxLength": 160 },
+        "supplierName": { "type": "string", "maxLength": 120 },
+        "batchNumber": { "type": "string", "maxLength": 80 },
+        "quantity": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "purchaseDate": { "type": "string", "maxLength": 20 },
+        "mfgDate": { "type": "string", "maxLength": 20 },
+        "expiryDate": { "type": "string", "maxLength": 20 },
+        "totalAmount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "medicineId", "medicineName", "batchNumber", "quantity", "costPrice", "purchaseDate", "expiryDate", "totalAmount", "createdAt", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Medicine sales transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchId": { "type": "string", "maxLength": 128 },
+        "medicineName": { "type": "string", "maxLength": 160 },
+        "batchNumber": { "type": "string", "maxLength": 80 },
+        "quantitySold": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "salesDate": { "type": "string", "maxLength": 20 },
+        "totalAmount": { "type": "number" },
+        "profit": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "medicineId", "medicineName", "quantitySold", "sellingPrice", "costPrice", "salesDate", "totalAmount", "profit", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Medicine supplier contact record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Medicine expiry, low-stock, or batch alert record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["upcoming_expiry", "expired", "low_stock", "out_of_stock", "batch_alert"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "medicineId": { "type": "string", "maxLength": 128 },
+        "medicineName": { "type": "string", "maxLength": 160 },
+        "batchNumber": { "type": "string", "maxLength": 80 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "severity", "title", "message", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user account profile isolated per authenticated UID."
+    },
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "UserSettings" },
+      "description": "User-specific application settings and expiry alert preferences."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "Expense" },
+      "description": "User-specific personal and business expenses."
+    },
+    "/users/{userId}/income/{incomeId}": {
+      "schema": { "$ref": "Income" },
+      "description": "User-specific income records."
+    },
+    "/users/{userId}/medicineCategories/{categoryId}": {
+      "schema": { "$ref": "MedicineCategory" },
+      "description": "User-specific medicine categories including custom categories."
+    },
+    "/users/{userId}/medicines/{medicineId}": {
+      "schema": { "$ref": "Medicine" },
+      "description": "User-specific medicine inventory items."
+    },
+    "/users/{userId}/medicineBatches/{batchId}": {
+      "schema": { "$ref": "MedicineBatch" },
+      "description": "User-specific batch-wise stock and expiry tracking records."
+    },
+    "/users/{userId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "Purchase" },
+      "description": "User-specific medicine purchase transactions."
+    },
+    "/users/{userId}/sales/{saleId}": {
+      "schema": { "$ref": "Sale" },
+      "description": "User-specific medicine sales transactions."
+    },
+    "/users/{userId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "Supplier" },
+      "description": "User-specific supplier directory."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "Notification" },
+      "description": "User-specific persisted alert notifications."
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "packageId": "com.expmed.manager",
+  "host": "ais-pre-sckau6a4umwvv3avuun5lv-1060079703347.asia-east1.run.app",
+  "name": "Expense & Medicine Manager",
+  "launcherName": "ExpMed",
+  "display": "standalone",
+  "themeColor": "#0F2A4A",
+  "navigationColor": "#0F2A4A",
+  "navigationColorDark": "#0B1220",
+  "backgroundColor": "#F4F7FB",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://ais-pre-sckau6a4umwvv3avuun5lv-1060079703347.asia-east1.run.app/pwa-512x512.png",
+  "maskableIconUrl": "https://ais-pre-sckau6a4umwvv3avuun5lv-1060079703347.asia-east1.run.app/pwa-maskable-512x512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "fallbackType": "customtabs",
+  "features": {},
+  "orientation": "portrait",
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 21
+}
